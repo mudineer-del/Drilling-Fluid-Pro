@@ -1,0 +1,379 @@
+OGDCL DRILLING FLUIDS MANAGEMENT SOFTWARE (FluidOps prototype)
+Requirement Code -> Category -> Applicable User Type
+Ref: OGDCL/PS/DF/SRS-01/2026
+Generated from the actual RBAC wiring in lib/auth.ts (PERMISSIONS) and each
+page's server-side check — not a guess at intent. Where a feature has both a
+"view" and a "manage" side, both are listed. Roles named are the three
+defined in lib/auth.ts: Site Mud Engineer, Mud Service Company, Management
+(Head Office). This is a 2-tier organizational model — Management and the
+Site Mud Engineer are the two official ends of the system; the Mud Service
+Company is a third party whose access Management can grant or withdraw as a
+single global switch (see AS-01a), in addition to per-well scoping.
+
+============================================================
+3.1  WELL & DATA MANAGEMENT (WDM)
+============================================================
+WDM-01  Well Search
+        View  : All roles (field roles see only their assigned wells)
+        Where : / (dashboard search)
+
+WDM-02  Search Criterion Save
+        Use   : All roles
+        Where : / (Save search / saved-search chips)
+
+WDM-03  Well & Mud Data Review (table + charts)
+        View  : All roles, scoped to assigned wells for field roles
+        Where : /wells/[id]
+
+WDM-04  Well Upload / Download
+        Manage: Management  (manageWells)
+        Where : / (Import wells from CSV)
+
+WDM-05  Well Comparison (up to 5)
+        View  : All roles, scoped to assigned wells for field roles
+        Where : /wells/compare
+
+WDM-06  Export / Import Wells
+        Manage: Management  (manageWells)
+        Where : / (Export CSV / Import CSV)
+
+WDM-07  Auto-Copy Previous Date
+        Use   : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Where : /wells/[id]/reports/new ("Copy from previous day")
+
+WDM-08  Automatic Data Backup
+        NOT IMPLEMENTED as a user-facing feature — SQLite is a single local
+        file with no scheduled backup job in this prototype. Would be a
+        Management/infra concern in production, not a role-gated screen.
+
+============================================================
+3.2  DATABASES & FLUID VOLUMES (DFV)
+============================================================
+DFV-01  Master Product List & Price
+        View  : All roles
+        Manage: Management  (manageProducts)
+        Where : /products, /products/[id]
+
+DFV-02  Tubular Database
+        View  : All roles
+        Manage: Management  (manageTubulars)
+        Where : /tubulars
+
+DFV-03  Wellbore Schematic
+        View  : All roles, scoped to assigned wells
+        Manage: Management  (manageWells)
+        Where : /wells/[id]/schematic
+
+DFV-04  Volume (Tanks) Setup
+        View  : All roles, scoped to assigned wells
+        Manage: Management  (manageWells)
+        Where : /wells/[id]/tanks
+
+DFV-05  Receiving / Returning / Transferring
+        Manage: Management  (manageInventory)
+        Where : /wells/[id]/tanks (fluid movement log)
+
+DFV-06  Fluid Losses / Volume Built
+        Use   : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Where : /wells/[id]/reports/new (Volumes section)
+
+DFV-07  Mud Concentration Initialization
+        Use   : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Where : /wells/[id]/reports/new (Products Received / Used Today)
+
+============================================================
+3.3  TESTING & CALCULATIONS (TCA)
+============================================================
+TCA-01  Lab Test Properties Input
+        Use   : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Where : /wells/[id]/reports/new
+
+TCA-02  Enhanced Concentration Calculation
+        Automatic (computed on save); entry by editReports roles
+        Where : lib/calculations.ts computeConcentration(), shown on report view
+
+TCA-03  Concentration per Pit
+        Use   : editReports roles (optional tank assignment per product line)
+        View  : All roles with well access
+        Where : /wells/[id]/reports/new (tank_id per product row), report view
+
+TCA-04  Solids Analysis
+        Automatic (computed on save from mud weight + retort water/oil);
+        entry by editReports roles
+        Where : lib/calculations.ts computeSolids(), report view
+
+TCA-05  Hydraulics Calculation (full suite)
+        Use   : All roles — standalone what-if calculator at /tools/hydraulics,
+        read-only, no permission gate (no data is saved/mutated). Covers
+        annulus + drill-string internal pressure loss, ECD, surge/swab,
+        bit/nozzle hydraulics (TFA, jet velocity, bit ΔP, HHP), pump output
+        (triplex), and hole-cleaning/cuttings-transport.
+        Where : /tools/hydraulics
+
+TCA-05a Hydraulics Data on Daily Report (persisted)
+        Use   : Site Mud Engineer, Mud Service Company, Management
+        (editReports) — flow rate, standpipe pressure, drill pipe OD/ID, bit
+        size/type, nozzle sizes, and pump specs (liner size, stroke length,
+        efficiency, SPM) are required fields on the office-path daily report
+        (not required on the offline quick-entry path, AS-02). ECD,
+        pressure-loss breakdown, jet velocity, HHP, and calculated pump flow
+        are computed and stored with each report.
+        View  : All roles with well access (results card on the report view)
+        Where : /wells/[id]/reports/new, /wells/[id]/reports/[reportId]
+
+TCA-06  Engineering Tools (displacement/dilution/weight-up)
+        Use   : All roles — read-only calculator, no permission gate
+        Where : /tools/engineering
+
+============================================================
+3.4  PLANNING, REPORTING & STANDARDS (PRS)
+============================================================
+PRS-01  Flexible Recap Review
+        View  : All roles with well access
+        Where : /wells/[id]/recap
+
+PRS-02  Planned vs. Actual Comparison
+        View  : All roles with well access
+        Manage targets: Management  (manageProgram)
+        Where : /wells/[id]/recap
+
+PRS-03  User-Defined Interval Recap
+        View  : All roles with well access
+        Where : /wells/[id]/recap (date range picker)
+
+PRS-04  Daily Action Tracking & Log
+        Use   : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        View  : All roles with well access
+        Where : /wells/[id] (Daily actions & decisions panel)
+
+PRS-05  Daily Fluid Report
+        Create : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Review : Management  (reviewReports)
+        Approve: Management  (approveReports)
+        View   : All roles with well access
+        Where  : /wells/[id]/reports/new, /wells/[id]/reports/[reportId]
+        Note   : Review and approval are both performed by Management —
+        there is no separate mid-tier reviewer in the 2-tier model. The two
+        permission keys (and report stages Reviewed/Approved) are kept
+        distinct in code so Management can mark a report reviewed before
+        approving it, but no other role can perform either step.
+
+PRS-06  Cost & Concentration Reports
+        View  : All roles with well access
+        Where : report view, /wells/[id]/recap
+
+PRS-07  Data Analysis (trend charts)
+        View  : All roles with well access
+        Where : /wells/[id] trend charts
+
+PRS-08  Multi-Unit Support
+        Use   : All roles
+        Where : Header unit toggle (US oilfield / Metric)
+
+============================================================
+3.5  RECOMMENDED ADDITIONS (RA)
+============================================================
+RA-01   Custom Report Export
+        Use   : All roles with well access
+        Where : /wells/[id]/reports/[reportId] (Export CSV, Print)
+
+RA-02   Historical / Offset Well Trends
+        View  : All roles, scoped to assigned wells
+        Where : /wells/compare, /wells/[id]/formations (offset well links)
+
+RA-03   Formation / Offset Well Database
+        View  : All roles with well access
+        Manage: Management  (manageWells)
+        Where : /wells/[id]/formations
+
+RA-04   Warehouse / Inventory Management
+        View  : All roles
+        Manage: Management  (manageInventory)
+        Where : /inventory
+        Note  : Store/warehouse is a Management function under the 2-tier
+        model — there is no separate Warehouse/Procurement role.
+
+RA-05   MSDS / Chemical Safety Data
+        View  : All roles
+        Manage: Management  (manageProducts)
+        Where : /products/[id]
+
+============================================================
+3.6  ADDITIONAL SUGGESTED CAPABILITIES (AS)
+============================================================
+AS-01   Role-Based Access Control (RBAC)
+        Use   : All roles (role-switcher login); well-level assignments
+        Manage: Management  (manageAccess)
+        Where : /login, /access
+
+AS-01a  Service Company Global Access Toggle
+        Manage: Management  (manageAccess)
+        Affects: Mud Service Company — Management can grant or withdraw the
+        Service Company's access to the entire system with a single switch,
+        on top of (and in addition to) the per-well grants in AS-01/ACC-01.
+        When withdrawn, every permission check and well-access check for that
+        role fails shut regardless of existing per-well grants.
+        Where : /access (Service Company access toggle card)
+
+AS-02   Offline Rig-Site Data Capture
+        Use   : Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Where : /wells/[id]/quick-entry (localStorage queue + auto-sync + installable PWA)
+
+AS-03   Audit Trail & Change History
+        View  : Management  (viewAudit)
+        Where : /audit  [page-level permission gate — server-side check on
+        the page itself, not just a hidden nav link]
+
+AS-04   Threshold Alerts & Notifications
+        View  : All roles (dashboard alerts, report threshold-breach banner)
+        Manage: Management  (manageThresholds permission defined in code, but
+        no edit UI is built — thresholds are seeded and read-only in this
+        prototype)
+        Where : / (Alerts panel), /wells/[id]/reports/[reportId] (breach banner)
+
+AS-05   Digital Document Linkage
+        View  : All roles with well/product access
+        Manage: Management (well docs, manageWells; MSDS docs, manageProducts)
+        Where : /wells/[id] (Linked documents), /products/[id] (MSDS)
+
+AS-05a  Master Log / Well Program PDF Upload
+        View  : All roles with well access — served through an authenticated
+        route (/api/wells/[id]/documents/[docId]/file), not a static public
+        URL, so the same RBAC as every other well-scoped page applies.
+        Manage: Management  (manageWells) — upload only, PDF files up to
+        12MB, stored under data/uploads (not public/).
+        Where : /wells/[id] (Master Log & Well Program card, distinct from
+        the generic Linked documents list — filtered by doc_type)
+
+AS-05b  Well Program Data Extraction (formation/casing/mud) + Program vs
+        Actual Comparison
+        View  : All roles with well access
+        Manage: Management  (manageWells) — runs extraction and saves the
+        reviewed result; extraction never writes to the database directly.
+        Where : /wells/[id]/well-program (Program tab: extract + edit +
+        save; Actual tab: planned-vs-actual comparison)
+        Note  : Two extraction methods, both provided per explicit request
+        ("give provision for both"):
+          - Local (free): lib/pdfExtract.ts — reads the PDF's embedded text
+            layer only (pdf-parse) and applies heuristic section/table
+            detection for Casing / Formation(/Prognosis) / Mud Program
+            sections. Finds nothing on scanned/image-only PDFs (no text
+            layer) and may find only partial data even on text PDFs — by
+            design, since every result is staged for review before saving.
+          - AI (Claude API): lib/aiExtract.ts — uploads the PDF via the
+            Files API (files-api-2025-04-14; needed because stored PDFs can
+            exceed the 32MB base64 inline-embed limit) and extracts via
+            structured outputs (output_config.format json_schema) on
+            claude-opus-5. Also processes page images, so it can work on
+            scanned pages the local path can't read. Requires
+            ANTHROPIC_API_KEY in the server environment (see .env.example);
+            without it, the button stays visible but returns a clear error
+            instead of failing silently.
+        Both paths return the same shape and always land in an editable
+        staging UI (components/WellProgramExtraction.tsx) — nothing is
+        written to casing_strings / formation_tops / fluid_programs until
+        Save. Saved rows are tagged source='planned' (new column, default
+        'actual' for all existing/as-run data) so /schematic and
+        /formations — which explicitly filter source='actual' — are
+        unaffected.
+
+AS-06   Multi-Well / Rig Dashboard
+        View  : All roles, scoped to assigned wells
+        Where : / (metric cards, alerts, well register)
+
+AS-07   Configurable Approval Workflow
+        Submit: Site Mud Engineer, Mud Service Company, Management  (editReports)
+        Review: Management  (reviewReports)
+        Approve/Reject: Management  (approveReports)
+        Where : /wells/[id]/reports/[reportId]
+
+AS-08   ERP / SAP Integration Interface (simulated)
+        Use   : Management  (syncErp)
+        Where : /erp  [page-level permission gate — server-side check on the
+        page itself, not just a hidden nav link]
+
+AS-08a  Hydraulics Program (Management trend view)
+        View  : Management  (viewHydraulicsProgram)
+        Where : /wells/[id]/hydraulics  — ECD, pressure-loss breakdown,
+        measured-vs-calculated flow rate and standpipe pressure, hydraulic
+        horsepower at bit, and the surface-loss diagnostic, trended across
+        the well's daily report history (TrendChart, same component used on
+        the well overview page).
+
+AS-09   API for Third-Party Engineering Tools
+        Use   : Unauthenticated within this prototype (no API-key gate) —
+        flagged in code comments as needing a real auth layer in production
+        Where : GET /api/wells/[id]/reports
+
+============================================================
+ENGINEERING DEPTH ADDITIONS (not original SRS codes — added on request,
+numbered here for traceability)
+============================================================
+ENG-01  Rheology model from viscometer readings (Power Law, Herschel-Bulkley, LSYP)
+        Use   : editReports roles (data entry); all roles with well access (view)
+        Where : /wells/[id]/reports/new, report view
+
+ENG-02  Cuttings transport / hole-cleaning model (replaces ft/min rule of thumb)
+        Use   : All roles — read-only calculator, no permission gate
+        Where : /tools/hydraulics
+
+ENG-03  Directional survey (minimum curvature: TVD/N/E/DLS)
+        View  : All roles with well access
+        Manage: Management  (manageWells) — single-station entry, or bulk
+        import from CSV/ASCII text or .xlsx (ENG-03a)
+        Where : /wells/[id]/survey
+
+ENG-03a Directional Survey Bulk Import (CSV/ASCII/.xlsx/.xls)
+        Manage: Management  (manageWells)
+        Parses MD/Inc/Azi columns (header optional, case-insensitive
+        matching, scanned across the first 15 rows of each sheet to skip
+        title rows; comma or whitespace-delimited text, a modern .xlsx
+        workbook, or a legacy .xls workbook — tries every sheet in a
+        multi-sheet file until one matches). MD reported in metres (header
+        containing "(m)") is auto-converted to feet on import to match the
+        schema. Upserts on (well_id, md_ft): re-importing a corrected file
+        replaces stations at the same MD rather than duplicating them.
+        SECURITY NOTE: .xls parsing uses the `xlsx` (SheetJS) package, which
+        has a known unpatched high-severity advisory (prototype pollution +
+        ReDoS) — accepted as a deliberate, informed trade-off since real
+        deviation-survey exports are commonly still in this legacy format;
+        scoped to only the .xls code path (.xlsx uses the unaffected
+        `exceljs` package instead).
+        Where : /wells/[id]/survey (Import survey stations from file)
+
+ENG-04  Torque & drag (simplified soft-string / Johancsik)
+        Use   : All roles with well access — read-only calculator over survey data
+        Where : /wells/[id]/survey (Torque & drag panel)
+
+ACC-01  Well-level access scoping (beyond AS-01's role gate)
+        Manage: Management  (manageAccess)
+        Affects: Site Mud Engineer, Mud Service Company (restricted to
+        assigned wells); Management is unscoped (sees all wells).
+        Where : /access
+
+============================================================
+NOTES
+============================================================
+- "All roles" always means the three defined in lib/auth.ts: Site Mud
+  Engineer, Mud Service Company, Management (Head Office).
+- Field roles (Site Mud Engineer, Mud Service Company) are further
+  restricted to the specific wells they've been granted access to via
+  /access — this narrows every "well-scoped" row above for those two roles
+  specifically.
+- The Mud Service Company is additionally subject to the global access
+  toggle described in AS-01a: Management can withdraw its access entirely,
+  independent of any per-well grants it still holds.
+- Two gaps were found and fixed while compiling the original version of this
+  file: /audit and /erp had their nav links hidden by role but no
+  server-side check on the page itself, so any signed-in user could have
+  opened them directly by URL. Both now call requirePermission() before
+  rendering. /access had the same gap and was fixed the same way.
+- manageThresholds is defined as a permission but has no corresponding UI —
+  documented above rather than silently omitted.
+- WDM-08 (automatic backup) has no application-level implementation in this
+  prototype; noted rather than mapped to a role that doesn't actually gate it.
+- This document supersedes the original 6-role version (Rig-Site Mud
+  Engineer, Mud Service Contractor, Chief/Office Engineer, Drilling Fluids
+  Management, Warehouse/Procurement, System Administrator), which has been
+  collapsed into the 2-tier Management / Site Mud Engineer model described
+  above, with the Mud Service Company retained as a toggleable third party.
