@@ -2,7 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs";
 
-export const DATA_DIR = path.join(process.cwd(), "data");
+// Overridable via env so a deployment can point this at a mounted
+// persistent volume (e.g. Railway/Render/Fly.io) instead of the app's own
+// build directory, which is wiped/replaced on every deploy.
+export const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "drilling.db");
 
 declare global {
